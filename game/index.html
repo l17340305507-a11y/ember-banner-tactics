@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Banner — a turn-based tactics campaign</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #3a2438 0%, #1c1424 55%, #120d18 100%);
+    color: #f0e4cc;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; overflow: hidden;
+  }
+  #app { width: 1280px; height: 720px; position: relative; flex: none; }
+  header {
+    height: 54px; display: flex; align-items: center; gap: 18px;
+    padding: 0 16px;
+    background: linear-gradient(180deg, rgba(58,36,56,.92), rgba(34,22,40,.92));
+    border-bottom: 2px solid #b8863b;
+  }
+  header .logo { font-size: 25px; font-weight: bold; letter-spacing: 1.5px; color: #ffd98a; white-space: nowrap; }
+  header .logo .flame { color: #ff8c42; }
+  #mission-name { font-size: 16px; color: #e8d5ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #turn-badge {
+    margin-left: auto; font-size: 16px; font-weight: bold; white-space: nowrap;
+    padding: 5px 14px; border: 1.5px solid #b8863b; border-radius: 20px;
+    background: rgba(20,14,26,.75); color: #ffe9b8;
+  }
+  #turn-badge.foe { border-color: #e5484d; color: #ffb59d; }
+  .hbtn {
+    font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer;
+    padding: 7px 14px; border-radius: 8px; white-space: nowrap;
+    border: 1.5px solid #b8863b; background: #2c1f36; color: #ffe9b8;
+  }
+  .hbtn:hover { background: #3d2a4a; }
+  #end-turn { background: linear-gradient(180deg, #c96a2e, #9c4a1e); border-color: #ffb347; color: #fff6e0; font-size: 16px; padding: 8px 20px; }
+  #end-turn:hover { background: linear-gradient(180deg, #e07f3a, #b35624); }
+  #end-turn:disabled { opacity: .45; cursor: default; }
+  main { display: flex; height: 630px; }
+  #board-wrap { position: relative; width: 816px; height: 612px; margin: 9px 0 9px 12px; flex: none; }
+  #board {
+    width: 816px; height: 612px; display: block; cursor: pointer;
+    border: 3px solid #b8863b; border-radius: 6px;
+    box-shadow: 0 10px 34px rgba(0,0,0,.6);
+    background: #241a2e;
+  }
+  #panel {
+    flex: 1; margin: 9px 12px 9px 12px; display: flex; flex-direction: column; gap: 8px;
+    min-width: 0;
+  }
+  .objective {
+    font-size: 14.5px; line-height: 1.35; padding: 8px 12px;
+    background: rgba(44,31,54,.88); border: 1.5px solid #6e5636; border-radius: 8px;
+  }
+  .objective b { color: #ffd98a; }
+  .objective .progress { color: #ffb347; font-weight: bold; margin-top: 2px; }
+  #turn-order { display: flex; flex-direction: column; gap: 4px; }
+  .order-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .order-label { font-size: 12px; font-weight: bold; letter-spacing: 1px; color: #7fd4ff; width: 46px; }
+  .order-label.foe { color: #ff9d8a; }
+  .order-chip {
+    font-size: 12.5px; padding: 2px 8px; border-radius: 11px;
+    border: 1.2px solid #4a7d96; background: rgba(30,50,66,.8); color: #d6eefc;
+  }
+  .order-chip.foe { border-color: #96504a; background: rgba(66,34,34,.8); color: #ffd9d2; }
+  .order-chip.done { opacity: .45; text-decoration: line-through; }
+  .order-chip.sel { outline: 2px solid #ffe9a8; }
+  .order-none { font-size: 12.5px; color: #b8a888; }
+  .card {
+    padding: 9px 12px; border-radius: 8px; line-height: 1.4;
+    background: rgba(44,31,54,.92); border: 1.5px solid #6e5636;
+  }
+  .card h3 { font-size: 19px; color: #ffe9b8; margin-bottom: 5px; }
+  .card h3 .title { font-size: 14px; color: #c9b18a; font-weight: normal; }
+  .card.foe h3 { color: #ffb59d; }
+  .card.empty p { font-size: 14px; color: #d8c8a8; margin-bottom: 6px; }
+  .card .hint { color: #9d8c6c; font-size: 13px; }
+  .hpbar {
+    position: relative; height: 19px; border-radius: 5px; overflow: hidden;
+    background: #1c1424; border: 1px solid #6e5636; margin-bottom: 7px;
+  }
+  .hpfill { height: 100%; background: linear-gradient(180deg, #6fdc82, #3da355); transition: width .3s; }
+  .hpfill.foe { background: linear-gradient(180deg, #ff7a66, #c63a30); }
+  .hpbar span {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000;
+  }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; color: #c9b18a; }
+  .stats b { color: #ffe9b8; }
+  .weapon { font-size: 13px; color: #b8a888; font-style: italic; margin-top: 3px; }
+  .skill-line { font-size: 14px; margin-top: 4px; color: #ffd98a; }
+  .skill-line .ready { color: #7fe8a8; font-weight: bold; }
+  .skill-line .cd { color: #9d8c6c; }
+  .chips { margin-top: 5px; display: flex; gap: 5px; }
+  .chip {
+    font-size: 12px; font-weight: bold; padding: 1px 8px; border-radius: 9px;
+    border: 1.2px solid var(--c); color: var(--c); background: rgba(0,0,0,.35);
+  }
+  .card.forecast { border-color: #e5484d; background: rgba(58,28,36,.94); }
+  .card.forecast h3 { color: #ffb59d; font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .fc-main { font-size: 17px; font-weight: bold; }
+  .fc-main .arrow { color: #ff8c42; }
+  .fc-numbers { display: flex; gap: 10px; margin: 6px 0; }
+  .fc-numbers span {
+    flex: 1; text-align: center; font-size: 24px; font-weight: bold;
+    background: rgba(0,0,0,.4); border-radius: 7px; padding: 4px 0 5px;
+  }
+  .fc-numbers small { display: block; font-size: 11px; font-weight: normal; color: #c9a888; letter-spacing: .5px; }
+  .fc-hit { color: #7fd4ff; } .fc-dmg { color: #ffb347; } .fc-crit { color: #ffd94d; }
+  .fc-reasons { font-size: 12.5px; color: #d8b8a8; }
+  .fc-counter { font-size: 14px; color: #ff9d8a; margin-top: 3px; }
+  .fc-counter.safe { color: #7fe8a8; }
+  .fc-cta { font-size: 13px; color: #ffe9a8; font-style: italic; margin-top: 4px; }
+  #actions { display: flex; gap: 7px; }
+  .abtn {
+    flex: 1; font-family: inherit; cursor: pointer; border-radius: 8px;
+    padding: 8px 4px; font-size: 14.5px; font-weight: bold; line-height: 1.25;
+    border: 1.5px solid #6e5636; background: #2c1f36; color: #e8d5ae;
+  }
+  .abtn small { display: block; font-size: 11px; font-weight: normal; color: #b8a888; }
+  .abtn:hover:not(:disabled) { background: #3d2a4a; border-color: #b8863b; }
+  .abtn.active { background: #6e3a1e; border-color: #ffb347; color: #fff6e0; }
+  .abtn:disabled { opacity: .42; cursor: default; }
+  #log {
+    flex: 1; overflow: hidden; padding: 7px 11px; border-radius: 8px;
+    background: rgba(24,17,32,.88); border: 1.5px solid #4a3a56;
+    font-size: 13.5px; line-height: 1.5;
+  }
+  .log-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #d8c8a8; }
+  .log-row.good { color: #a8e8b8; } .log-row.bad { color: #ffb59d; } .log-row.miss { color: #9d9db8; font-style: italic; }
+  .log-turn { color: #8a7a5c; font-size: 11.5px; margin-right: 7px; }
+  footer {
+    height: 36px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+    font-size: 13.5px; color: #b8a888;
+    background: rgba(34,22,40,.92); border-top: 1.5px solid #6e5636;
+  }
+  footer b { color: #ffe9b8; }
+  .overlay {
+    position: absolute; inset: 0; z-index: 20; display: flex;
+    align-items: center; justify-content: center;
+    background: rgba(14,10,20,.72); backdrop-filter: blur(2px);
+  }
+  .overlay.hidden { display: none; }
+  .sheet {
+    width: 760px; max-height: 680px; overflow: auto; text-align: center;
+    padding: 34px 48px 30px; border-radius: 14px;
+    background: linear-gradient(180deg, #32223f, #211730);
+    border: 2.5px solid #b8863b; box-shadow: 0 24px 60px rgba(0,0,0,.7);
+  }
+  .sheet .kicker { letter-spacing: 4px; font-size: 13px; color: #ffb347; text-transform: uppercase; }
+  .sheet h1 { font-size: 56px; color: #ffd98a; letter-spacing: 2px; margin: 4px 0 2px; text-shadow: 0 3px 0 #7a4a16, 0 6px 18px rgba(0,0,0,.6); }
+  .sheet h2 { font-size: 34px; color: #ffd98a; margin-bottom: 8px; }
+  .sheet .tagline { font-size: 17px; color: #e8d5ae; font-style: italic; margin-bottom: 18px; }
+  .sheet p { font-size: 15.5px; line-height: 1.55; color: #e0d0ae; margin-bottom: 12px; text-align: left; }
+  .sheet p.center { text-align: center; }
+  .mission-list { display: flex; flex-direction: column; gap: 9px; margin: 16px 0 6px; }
+  .mission-btn {
+    font-family: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+    padding: 11px 18px; border: 1.8px solid #6e5636; background: rgba(20,14,26,.75); color: #f0e4cc;
+  }
+  .mission-btn:hover:not(:disabled) { border-color: #ffb347; background: rgba(52,34,52,.9); }
+  .mission-btn:disabled { opacity: .45; cursor: default; }
+  .mission-btn .m-name { font-size: 19px; font-weight: bold; color: #ffe9b8; }
+  .mission-btn .m-obj { font-size: 13.5px; color: #c9b18a; margin-top: 2px; }
+  .mission-btn .m-grade { float: right; font-size: 26px; font-weight: bold; color: #ffd94d; }
+  .big-btn {
+    font-family: inherit; font-size: 18px; font-weight: bold; cursor: pointer;
+    padding: 12px 34px; border-radius: 10px; margin: 8px 6px 0;
+    border: 2px solid #ffb347; color: #fff6e0;
+    background: linear-gradient(180deg, #c96a2e, #9c4a1e);
+  }
+  .big-btn:hover { background: linear-gradient(180deg, #e07f3a, #b35624); }
+  .big-btn.ghost { background: #2c1f36; border-color: #b8863b; color: #ffe9b8; }
+  .grade-big { font-size: 92px; font-weight: bold; color: #ffd94d; line-height: 1; text-shadow: 0 4px 0 #7a4a16, 0 10px 26px rgba(0,0,0,.6); }
+  .result-stats { display: flex; justify-content: center; gap: 26px; margin: 14px 0 6px; font-size: 15px; color: #c9b18a; }
+  .result-stats b { display: block; font-size: 24px; color: #ffe9b8; }
+  .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 30px; text-align: left; margin: 10px 0; }
+  .help-grid div { font-size: 14.5px; line-height: 1.5; color: #e0d0ae; }
+  .help-grid b { color: #ffd98a; }
+  .terrain-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; margin: 10px 0; font-size: 13.5px; color: #c9b18a; }
+  .swatch { display: inline-block; width: 15px; height: 15px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid rgba(255,255,255,.35); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><span class="flame">&#9873;</span> EMBER BANNER</div>
+    <div id="mission-name">A turn-based tactics campaign</div>
+    <div id="turn-badge">Turn 1 · Your move</div>
+    <button class="hbtn" id="btn-threat" title="Show enemy threat range (T)">Threat</button>
+    <button class="hbtn" id="btn-help" title="How to play (H)">Help</button>
+    <button class="hbtn" id="btn-sound" title="Toggle sound (M)">Sound on</button>
+    <button class="hbtn" id="btn-menu" title="Back to mission select">Missions</button>
+    <button id="end-turn" title="End your turn (E)">End Turn &#9654;</button>
+  </header>
+  <main>
+    <div id="board-wrap"><canvas id="board" width="816" height="612"></canvas></div>
+    <aside id="panel">
+      <div id="objective"></div>
+      <div id="turn-order"></div>
+      <div id="unit-card"></div>
+      <div id="forecast"></div>
+      <div id="actions">
+        <button class="abtn" id="act-attack">Attack<small>1 · weapon range</small></button>
+        <button class="abtn" id="act-skill">Skill<small>2</small></button>
+        <button class="abtn" id="act-wait">Wait<small>3 · end unit</small></button>
+        <button class="abtn" id="act-undo">Undo move<small>U</small></button>
+      </div>
+      <div id="log"></div>
+    </aside>
+  </main>
+  <footer>
+    <span><b>Click</b> select / move / strike</span>
+    <span><b>Tab</b> next hero</span>
+    <span><b>Arrows + Enter</b> keyboard play</span>
+    <span><b>T</b> threat</span>
+    <span><b>E</b> end turn</span>
+    <span><b>Esc</b> cancel</span>
+    <span style="margin-left:auto">Blue = move · Red brackets = target · Hover = forecast</span>
+  </footer>
+
+  <div class="overlay" id="overlay-title">
+    <div class="sheet">
+      <div class="kicker">A turn-based tactics campaign</div>
+      <h1>EMBER BANNER</h1>
+      <div class="tagline">Four heroes. Three battlefields. One ash-choked kingdom to rekindle.</div>
+      <p class="center">Command Kael, Sira, Vesk and Ona against the Ashen Court. Take the
+      high crags, hide in the cinderwood, flank for accuracy — and never end a turn
+      standing in an ember vent.</p>
+      <div class="mission-list" id="mission-list"></div>
+      <button class="big-btn ghost" id="btn-how">How to play</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-help">
+    <div class="sheet">
+      <h2>How to play</h2>
+      <div class="help-grid">
+        <div><b>Your turn:</b> each hero may move once and act once, in either order. Click a hero, then a blue tile to move; red brackets mark targets in weapon range.</div>
+        <div><b>Forecast:</b> hover any enemy in range to see hit %, damage, crit and the counterattack before you commit.</div>
+        <div><b>Skills (2):</b> Aegis Wall shields allies, Ember Volley burns an area, Chain Gale may stun, Kindled Mend heals. Skills cool down over turns.</div>
+        <div><b>Positioning:</b> high crags grant +12 hit and +1 damage; cinderwood gives the defender 20 cover; an ally beside your target grants +10 hit.</div>
+        <div><b>Status:</b> Burn deals 3 damage each turn, Stun skips an activation, Shield absorbs damage first.</div>
+        <div><b>Keyboard:</b> Tab cycles heroes, arrows move the cursor, Enter confirms, 1/2/3 attack/skill/wait, U undo move, T threat overlay, E end turn.</div>
+      </div>
+      <div class="terrain-legend">
+        <span><span class="swatch" style="background:#33513a"></span>Cinderwood: cover, slow</span>
+        <span><span class="swatch" style="background:#8a7a63"></span>High crag: +hit/+dmg</span>
+        <span><span class="swatch" style="background:#5d564e"></span>Ruins: impassable</span>
+        <span><span class="swatch" style="background:#a03a1a"></span>Ember vent: 3 dmg</span>
+        <span><span class="swatch" style="background:#1f4457"></span>Ashwater: impassable</span>
+        <span><span class="swatch" style="background:#b8863b"></span>Brazier shrine</span>
+      </div>
+      <p class="center">Win all three missions to rekindle the kingdom. Faster wins with
+      healthier heroes earn an S rating.</p>
+      <button class="big-btn" id="btn-help-close">To battle</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-end">
+    <div class="sheet">
+      <div class="kicker" id="end-kicker">Mission complete</div>
+      <h2 id="end-title">Victory</h2>
+      <div class="grade-big" id="end-grade">S</div>
+      <div class="result-stats" id="end-stats"></div>
+      <p class="center" id="end-text"></p>
+      <button class="big-btn" id="btn-next">Next mission</button>
+      <button class="big-btn ghost" id="btn-retry">Replay</button>
+      <button class="big-btn ghost" id="btn-end-menu">Missions</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
